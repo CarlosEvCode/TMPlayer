@@ -381,6 +381,18 @@ android {
             buildConfigField("String", "SENTRY_DSN", "\"\"")
             matchingFallbacks += listOf("release")
         }
+        // This fork's own build, for its owner's phone and TV: the release build under its own package,
+        // so it installs beside the official app. No updater, which would offer the official release
+        // and lose what the fork adds, and no crash reports.
+        // `./gradlew :app:assemblePersonal -PtmAbis=arm64-v8a,armeabi-v7a,x86_64`
+        create("personal") {
+            initWith(getByName("release"))
+            applicationIdSuffix = ".nfo"
+            versionNameSuffix = "-nfo"
+            buildConfigField("boolean", "UPDATE_CHECK", "false")
+            buildConfigField("String", "SENTRY_DSN", "\"\"")
+            matchingFallbacks += listOf("release")
+        }
         create("promo") {
             initWith(getByName("debug"))
             applicationIdSuffix = ".promo"
@@ -427,6 +439,7 @@ android {
     // `-PpromoShots` the real name, since the home screen channel shots carry it over the row.
     // The preview build's name and marked TV banner, so it is told apart from the real one.
     sourceSets.getByName("preview").res.directories += "src/preview/label"
+    sourceSets.getByName("personal").res.directories += "src/personal/label"
     sourceSets.getByName("promo").res.directories += if (project.hasProperty("promoShots")) "src/promo/shots-label" else "src/promo/label"
 
     if (fdroidBuild) {
@@ -775,7 +788,7 @@ sentry {
     includeDependenciesReport.set(false)
     telemetry.set(false)
     // Release only: the debug and promo builds are not minified, and never report anything.
-    ignoredVariants.set(listOf("debug", "promoDebug", "promoRelease", "promo", "preview"))
+    ignoredVariants.set(listOf("debug", "promoDebug", "promoRelease", "promo", "preview", "personal"))
 
     tracingInstrumentation {
         enabled.set(false)
