@@ -196,6 +196,8 @@ fun main(args: Array<String>) {
         )
         com.tmplayer.data.FeedbackReports.flushSoon()
         OnlineMetadata.current = desktopOnlineMetadata()
+        // The NFO bundles the viewer sent to their Saved Messages.
+        com.tmplayer.data.NfoLibrary.start(java.io.File(DesktopPaths.dataDir, "nfo"))
         // The intros the viewer marked in the player, kept here and sent nowhere.
         com.tmplayer.online.UserSkipMarks.open(com.tmplayer.online.FileSkipMarks(java.io.File(DesktopPaths.dataDir, "skip-marks.json")))
         // Home's thumbnails by Telegram's stable id, drawn sharp on a cold start's first frame (HomeThumbs, SP1).
@@ -760,4 +762,4 @@ internal fun desktopOnlineMetadata(): OnlineMetadata = OnlineMetadata(
     cache = MetadataCache(java.io.File(DesktopPaths.cacheDir, "online-metadata")),
     appVersion = BuildInfo.VERSION,
     omdbProxyUrl = BuildInfo.OMDB_PROXY_URL,
-).also { metadata -> Background.scope.launch { val _ = runCatching { metadata.warmUp() }; val _ = runCatching { metadata.cache.prune() } } }
+).also { metadata -> metadata.own = com.tmplayer.data.NfoLibrary; Background.scope.launch { val _ = runCatching { metadata.warmUp() }; val _ = runCatching { metadata.cache.prune() } } }

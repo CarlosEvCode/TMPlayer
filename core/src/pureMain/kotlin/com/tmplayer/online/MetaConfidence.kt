@@ -51,6 +51,8 @@ object MetaConfidence {
      * [runtimeMin] the provider's (null when not asked for, or not known).
      */
     fun basis(name: ParsedName, info: MetaInfo, durationSec: Int = 0, runtimeMin: Int? = null): MatchBasis? {
+        // The viewer described this title themselves, which is as good as picking it.
+        if (info.provider == MetaProvider.Nfo) return MatchBasis.Chosen
         if (info.linked) return MatchBasis.Linked
         if (info.kind == MetaKind.Film && tooLongForFilm(durationSec, runtimeMin)) return null
         val wanted = name.year

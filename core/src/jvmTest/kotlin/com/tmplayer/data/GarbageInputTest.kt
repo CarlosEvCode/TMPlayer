@@ -1888,4 +1888,27 @@ class GarbageInputTest {
         assertEquals("", MediaText.captionTitleOf("Size: 1 GB\nQuality: 720p"))
         assertNoFailures()
     }
+
+    /** The viewer's NFO bundles: the zip itself, the NFOs and pictures inside, and the list kept from one. */
+    @Test
+    fun `nfo bundles survive garbage`() {
+        fun zip(name: String, data: ByteArray) = java.io.ByteArrayOutputStream().also { out ->
+            java.util.zip.ZipOutputStream(out).use { it.putNextEntry(java.util.zip.ZipEntry(name)); it.write(data); it.closeEntry() }
+        }.toByteArray()
+        for (b in bytes) {
+            survive("NfoBundle.read", b.toList()) { com.tmplayer.online.NfoBundle.read(b, 1) { _, _ -> } }
+            survive("NfoBundle picture", b.toList()) { com.tmplayer.online.NfoBundle.read(zip("poster.jpg", b), 1) { _, _ -> } }
+        }
+        for (t in texts + dlnaCorpus) {
+            for (tag in listOf("tvshow", "movie", "episodedetails")) {
+                val nfo = "<$tag><title>$t</title><season>$t</season><episode>$t</episode><year>$t</year><runtime>$t</runtime></$tag>"
+                survive("NfoBundle nfo", t) { com.tmplayer.online.NfoBundle.read(zip("a.nfo", nfo.encodeToByteArray()), 1) { _, _ -> } }
+            }
+            survive("NfoXml.read", t) { com.tmplayer.online.NfoXml.read(t) }
+            survive("NfoBundle raw nfo", t) { com.tmplayer.online.NfoBundle.read(zip("a.nfo", t.encodeToByteArray()), 1) { _, _ -> } }
+            survive("OwnTitle.fromJson", t) { runCatching { com.tmplayer.json.JSONObject(t) }.getOrNull()?.let { com.tmplayer.online.OwnTitle.fromJson(it) } }
+            survive("OwnAddress.read", t) { com.tmplayer.online.OwnAddress.read("tmplayer-nfo:$t") }
+        }
+        assertNoFailures()
+    }
 }

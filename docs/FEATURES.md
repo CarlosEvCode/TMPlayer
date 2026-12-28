@@ -117,6 +117,17 @@ the remote is standing on, the way a browser shows the link under the cursor.
 
 **Videos as rows, if you like.** A chat's Sort and filter menu has a Layout choice: Posters (the default) or Details, one row per video with its poster, name, score, year, length, age rating and genres, a two-line story (three on a TV or desktop), chips for quality, size, copies and where you stopped, and a Play button of its own. It is kept per device, on the phone, TV, desktop and web app, and a video with no match still gets its cleaned name, size and length with no gaps. The story and genres come from the title's online details when posters are on: a row that is only scrolled past asks nobody, a row that rests on screen asks (two at a time, kept afterwards), and the web app only shows what it already holds.
 
+**Your own details, from NFO files.** A Kodi folder's `tvshow.nfo`, episode or `movie` NFOs and their
+pictures (`poster.jpg`, `fanart.jpg`, one named like each episode), zipped as `Something.nfo.zip` and
+sent as a file to your own Saved Messages, stand in for the online details of that title in every chat.
+Titles match by the show's name or by the NFO files' own names, and a title found there asks no
+provider. The zip may be 32 MB at most. Posters and details have to be on in Settings. Delete the
+message and the online details come back. A zip in any other chat is ignored. Not on the web player.
+
+```sh
+cd "Show folder" && zip -r "../Show.nfo.zip" . -i '*.nfo' '*.jpg' '*.png'
+```
+
 **Your own poster.** Fix this video can take a picture from your own device as one video's poster,
 on a phone, a computer and the web (a television shows it but has no picker, its remote cannot browse
 files). The file is checked by its bytes (a JPEG, PNG or WebP, up to 15 MB and 48 megapixels; animated

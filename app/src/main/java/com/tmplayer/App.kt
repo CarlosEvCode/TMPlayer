@@ -375,7 +375,9 @@ class App : Application() {
             cache = MetadataCache(java.io.File(cacheDir, "online-metadata")),
             appVersion = BuildConfig.VERSION_NAME,
             omdbProxyUrl = BuildConfig.OMDB_PROXY_URL,
-        ).also { metadata -> if (!safe) backgroundScope.launch { val _ = runCatching { metadata.warmUp() }; val _ = runCatching { metadata.cache.prune() } } }
+        ).also { metadata -> metadata.own = com.tmplayer.data.NfoLibrary; if (!safe) backgroundScope.launch { val _ = runCatching { metadata.warmUp() }; val _ = runCatching { metadata.cache.prune() } } }
+        // The NFO bundles the viewer sent to their Saved Messages.
+        if (!safe) com.tmplayer.data.NfoLibrary.start(java.io.File(filesDir, "nfo"))
         // The intros the viewer marked in the player, kept here and sent nowhere.
         com.tmplayer.online.UserSkipMarks.open(com.tmplayer.online.FileSkipMarks(java.io.File(filesDir, "online/skip-marks.json")))
         Thumbnails.connectivity = NetworkMonitor

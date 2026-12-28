@@ -1984,6 +1984,7 @@ class MediaListViewModel(
         // Counted first: whatever the listing left behind is still reading, and its answer is the
         // old topic's or the old listing's, never this one's.
         val gen = ++runGen
+        if (query.isBlank() && pages == null) com.tmplayer.data.NfoLibrary.opened(chatId, asked = force)
         scanJob?.cancel()
         scanned = 0
         _topics.value?.let { bar -> if (bar.selected != topicId) _topics.value = bar.copy(selected = topicId) }

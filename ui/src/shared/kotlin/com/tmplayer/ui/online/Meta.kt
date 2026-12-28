@@ -195,9 +195,11 @@ private fun rememberLookup(
         (if (pick != null) pick.forcing(base, fileName) else base)?.let { if (showOnly) it.showOnly() else it }
     } ?: return MetaState(null, true)
     // Any answer in memory, "nothing matched" included, is a settled one.
-    val peeked = remember(query, language.tag, settings) { online.peek(query) }
+    // The viewer's own details arrived or went: this title may be one of them.
+    val ownChanges = online.own?.changes?.collectAsState()?.value
+    val peeked = remember(query, language.tag, settings, ownChanges) { online.peek(query) }
     val known = (peeked as? MetaResult.Found)?.info
-    val found by produceState(MetaState(known, peeked != null), query, language.tag, settings.ownKey) {
+    val found by produceState(MetaState(known, peeked != null), query, language.tag, settings.ownKey, ownChanges) {
         value = MetaState(known, peeked != null)
         if (peeked == null || peeked == MetaResult.Unavailable) askUntilKnown(online, query) { value = it }
     }
@@ -585,15 +587,19 @@ private const val ONLINE_ART_WIDTH = 480
 fun MetaCredit(info: MetaInfo, modifier: Modifier = Modifier) {
     // The source's logo beside the words (HX93). The tile is decoration, so the credit is read once.
     androidx.compose.foundation.layout.Row(modifier, verticalAlignment = Alignment.CenterVertically) {
-        com.tmplayer.ui.components.ServiceBadge(
-            when (info.provider) {
-                MetaProvider.Tmdb -> com.tmplayer.ui.components.Service.Tmdb
-                MetaProvider.TvMaze -> com.tmplayer.ui.components.Service.TvMaze
-                MetaProvider.AniList -> com.tmplayer.ui.components.Service.AniList
-            },
-            modifier = Modifier.padding(end = 8.dp),
-            size = com.tmplayer.ui.components.ServiceBadgeSize.Line,
-        )
+        val service = when (info.provider) {
+            MetaProvider.Tmdb -> com.tmplayer.ui.components.Service.Tmdb
+            MetaProvider.TvMaze -> com.tmplayer.ui.components.Service.TvMaze
+            MetaProvider.AniList -> com.tmplayer.ui.components.Service.AniList
+            MetaProvider.Nfo -> null
+        }
+        if (service != null) {
+            com.tmplayer.ui.components.ServiceBadge(
+                service,
+                modifier = Modifier.padding(end = 8.dp),
+                size = com.tmplayer.ui.components.ServiceBadgeSize.Line,
+            )
+        }
         Text(
             MetaWords.credit(info.provider),
             style = MaterialTheme.typography.labelSmall,

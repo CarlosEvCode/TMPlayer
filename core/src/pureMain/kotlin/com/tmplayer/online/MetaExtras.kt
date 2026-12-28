@@ -38,7 +38,13 @@ data class MetaTrailer(val key: String) {
 }
 
 /** One season of a show as the provider lists it: its number, how many episodes, when it began. */
-data class MetaSeason(val number: Int, val episodeCount: Int, val airDate: String? = null)
+data class MetaSeason(
+    val number: Int,
+    val episodeCount: Int,
+    val airDate: String? = null,
+    /** All of it is out, dated or not: the viewer's own list ([OwnDetails]), where a missing date only means nobody wrote one. */
+    val out: Boolean = false,
+)
 
 /** The next episode of a show still running, and the day it airs (`2026-10-14`). */
 data class MetaAiring(val season: Int, val episode: Int, val airDate: String, val name: String = "")

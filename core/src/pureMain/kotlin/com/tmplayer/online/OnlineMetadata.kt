@@ -87,6 +87,9 @@ class OnlineMetadata(
      */
     val epoch = MetaEpoch()
 
+    /** The viewer's own details, asked before any provider ([OwnDetails]); null where a platform reads none. */
+    @Volatile var own: OwnDetails? = null
+
     init {
         com.tmplayer.data.LibraryIndex.genresOn = store.now.enabled
         health.onRecovered = { epoch.bump() }
@@ -286,6 +289,7 @@ class OnlineMetadata(
     /** What is already known for [query] in memory, for the first frame. Never touches the disk or the network. */
     fun peek(query: MetaQuery): MetaResult? {
         if (!store.now.enabled) return MetaResult.Off
+        own?.find(query)?.let { return MetaResult.Found(it) }
         val key = keyOf(query, tmdbLanguage(), memoryOnly = true)
         memory[key]?.let { return it }
         val until = transientMissUntil[key]
@@ -303,6 +307,7 @@ class OnlineMetadata(
      */
     suspend fun lookup(query: MetaQuery): MetaResult {
         if (!store.now.enabled) return MetaResult.Off
+        own?.find(query)?.let { return MetaResult.Found(it) }
         val lang = tmdbLanguage()
         val key = keyOf(query, lang)
         (memory[key] ?: remembered(key)?.let(::counted))?.let { kept ->
@@ -864,6 +869,7 @@ class OnlineMetadata(
             MetaProvider.Tmdb -> if (!tmdbUsable(s)) Outcome.Blocked else tmdbLookup(activeKey(s), query, lang)
             MetaProvider.TvMaze -> tvmazeLookup(query, lang)
             MetaProvider.AniList -> anilistLookup(query)
+            MetaProvider.Nfo -> Outcome.Nothing
         }
     }
 
@@ -1434,6 +1440,7 @@ class OnlineMetadata(
             // AniList lists no episodes: the guide (TMDB's groups and seasons, Kitsu, Jikan, AniList's
             // streaming list) names this one by its absolute number, or the show's words stand for it.
             MetaProvider.AniList -> animeEpisodeFor(show, season, number, query.title)
+            MetaProvider.Nfo -> null to true
         }
     }
 
@@ -1503,6 +1510,8 @@ class OnlineMetadata(
                     skipApi.theIntroDb(null, ids.imdbId, ids.tvdbId, season, episode)
                 }
                 MetaProvider.AniList -> animeSkips(info, episode ?: 1, item.durationSec.coerceAtLeast(0))
+                // An NFO names no id these sites know.
+                MetaProvider.Nfo -> return@withLock emptyList()
             }
             // Only a real answer is kept; a failure is asked about again next time.
             var segments = (reply as? MetaReply.Ok)?.value ?: return@withLock emptyList()
@@ -1737,6 +1746,7 @@ class OnlineMetadata(
     private val cardScores = LruMap<String, CardScore>(CARD_SCORE_ENTRIES)
 
     private fun rememberedExtras(key: String, info: MetaInfo): MetaExtras? {
+        if (info.provider == MetaProvider.Nfo) return own?.extras(info)
         extrasMemory[key]?.let { return it }
         val stored = cache.extras(key)?.withProviderScore(info.provider) ?: return null
         extrasMemory[key] = stored
@@ -1893,6 +1903,7 @@ class OnlineMetadata(
             }
             MetaProvider.TvMaze -> reply = retrying { tvmaze.extras(info.id) }
             MetaProvider.AniList -> reply = retrying { anilist.extras(info.id) }
+            MetaProvider.Nfo -> return null
         }
         return when (trouble(info.provider, reply)) {
             null -> {
@@ -2064,6 +2075,7 @@ class OnlineMetadata(
     /** [season]'s list already in memory, for the first frame. [split] as in [season]. */
     fun peekSeason(info: MetaInfo, season: Int, split: Boolean = true): List<MetaEpisode>? {
         if (!store.now.enabled || info.kind != MetaKind.Show) return null
+        if (info.provider == MetaProvider.Nfo) return own?.season(info, season)
         if (info.provider == MetaProvider.AniList) return peekAnimeGuide(info)?.let { AnimeEpisodes.seasonEpisodes(it, season) }
         val lang = tmdbLanguage()
         val group = if (split) splitGroupOf(info, lang, memoryOnly = true)?.seasonGroup else null
@@ -2086,6 +2098,7 @@ class OnlineMetadata(
      */
     suspend fun season(info: MetaInfo, season: Int, split: Boolean = true): List<MetaEpisode>? {
         if (!store.now.enabled || info.kind != MetaKind.Show) return null
+        if (info.provider == MetaProvider.Nfo) return own?.season(info, season)
         if (info.provider == MetaProvider.AniList) return animeGuide(info)?.let { AnimeEpisodes.seasonEpisodes(it, season) }
         val lang = tmdbLanguage()
         if (split) splitGroupOf(info, lang, memoryOnly = false)?.let { return splitSeason(info, it, season, lang) }
@@ -2141,7 +2154,7 @@ class OnlineMetadata(
                     }
                     found
                 }
-                MetaProvider.AniList -> null
+                MetaProvider.AniList, MetaProvider.Nfo -> null
             }
         }
     }
@@ -2484,6 +2497,7 @@ class OnlineMetadata(
      */
     fun cachedMatch(query: MetaQuery): MetaInfo? {
         if (!store.now.enabled) return null
+        own?.find(query)?.let { return it }
         return (remembered(keyOf(query, tmdbLanguage())) as? MetaResult.Found)?.info
     }
 
@@ -2494,6 +2508,7 @@ class OnlineMetadata(
      */
     fun cachedAnswer(query: MetaQuery): MetaResult? {
         if (!store.now.enabled) return MetaResult.Off
+        own?.find(query)?.let { return MetaResult.Found(it) }
         return remembered(keyOf(query, tmdbLanguage()))
     }
 
@@ -2530,6 +2545,7 @@ class OnlineMetadata(
      * the three providers' own image hosts are fetched from.
      */
     suspend fun image(url: String): CachedImage? {
+        if (OwnAddress.isOwn(url)) return own?.image(url)
         cache.image(url)?.let { return it }
         if (!store.now.enabled) return null
         val host = hostOf(url) ?: return null
@@ -2567,7 +2583,7 @@ class OnlineMetadata(
     }
 
     /** Whether the picture at [url] is on this device already: a screen then shows it sharp at once, with no small copy first. */
-    fun hasImage(url: String): Boolean = cache.image(url) != null
+    fun hasImage(url: String): Boolean = if (OwnAddress.isOwn(url)) own?.image(url) != null else cache.image(url) != null
 
     // ---- title logos --------------------------------------------------------------------------
 
@@ -2626,7 +2642,7 @@ class OnlineMetadata(
      * null, meaning the title has none), or null when it has not been looked up yet.
      */
     fun peekLogo(info: MetaInfo): LogoAnswer? {
-        if (!store.now.enabled) return LogoAnswer(null)
+        if (!store.now.enabled || info.provider == MetaProvider.Nfo) return LogoAnswer(null)
         val lang = tmdbLanguage()
         if (info.provider == MetaProvider.TvMaze) {
             val ext = extrasMemory[extrasKey(info, lang, region())]

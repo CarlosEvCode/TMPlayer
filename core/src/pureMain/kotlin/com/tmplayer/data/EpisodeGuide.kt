@@ -154,6 +154,7 @@ object EpisodeGuide {
             val airDate = listedSeason?.airDate ?: next?.takeIf { it.season == n && it.episode == 1 }?.airDate
             val state = when {
                 have > 0 || n in packed -> State.InChat
+                listedSeason?.out == true && airDate == null -> State.Missing
                 airDate == null || airDate > today -> State.Upcoming
                 else -> State.Missing
             }
@@ -207,7 +208,7 @@ object EpisodeGuide {
             val state = when {
                 mine != null -> State.InChat
                 !begun -> State.Upcoming
-                meta != null -> if (meta.airDate == null) State.Upcoming else if (meta.airDate > today) State.Upcoming else State.Missing
+                meta != null -> if (meta.airDate == null) (if (info?.out == true) State.Missing else State.Upcoming) else if (meta.airDate > today) State.Upcoming else State.Missing
                 next != null && next.season == season && n >= next.episode -> State.Upcoming
                 else -> State.Missing
             }
