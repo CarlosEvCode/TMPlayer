@@ -1,9 +1,14 @@
 package com.tmplayer.online
 
+import com.tmplayer.data.MediaItem
 import com.tmplayer.data.NfoLibrary
+import com.tmplayer.data.SeriesShelf
+import com.tmplayer.data.VideoCorrection
+import com.tmplayer.data.VideoCorrections
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -215,5 +220,52 @@ class NfoBundleTest {
         assertTrue(asked > 0)
         dir.deleteRecursively()
         Unit
+    }
+
+    @Test
+    fun aVideoTheViewersNfoCallsAFilmIsAPosterWithNoYearInItsName() {
+        val dir = Files.createTempDirectory("tm-film").toFile()
+        val http = object : HttpTransport {
+            override suspend fun send(request: HttpRequest) = HttpResponse(404, body = "{}".toByteArray())
+        }
+        val online = OnlineMetadata("key", MetadataStore(File(dir, "m.properties")), MetadataCache(File(dir, "cache")), "test", http, sleep = {}, metaProxy = "")
+        online.store.update { it.copy(enabled = true) }
+        val shelf = shelf(zip("Night Lantern Latino.nfo" to "<movie><title>Night: Lantern</title><year>2019</year></movie>"))
+        online.own = object : OwnDetails {
+            override val changes = MutableStateFlow(0)
+            override fun find(query: MetaQuery) = shelf.find(query)
+            override fun season(info: MetaInfo, season: Int) = shelf.season(info, season)
+            override fun extras(info: MetaInfo) = shelf.extras(info)
+            override fun image(url: String) = null
+        }
+        fun video(name: String) = MediaItem(
+            chatId = 7, messageId = 1, fileId = 0, title = name, sizeBytes = 1, durationSec = 8000,
+            mimeType = "video/mp4", thumbnailFileId = 0, miniThumbnail = null, date = 0, fileName = name,
+        )
+        val film = video("Night Lantern Latino.mp4")
+        val before = OnlineMetadata.current
+        try {
+            OnlineMetadata.current = null
+            assertFalse(SeriesShelf.isFilm(film))
+            OnlineMetadata.current = online
+            assertTrue(SeriesShelf.isFilm(film))
+            assertEquals("Night: Lantern", SeriesShelf.posterTitle(film))
+            assertEquals("Night: Lantern", SeriesShelf.tileTitle(film))
+            assertEquals(2019, SeriesShelf.posterYear(film))
+            assertFalse(SeriesShelf.isFilm(video("Coast Walk.mp4")))
+            assertFalse(SeriesShelf.isFilm(video("Night Lantern Latino S01E01.mp4")))
+            // What the viewer said about this very video comes first.
+            VideoCorrections.set(mapOf(film.id to VideoCorrection(title = "Night Lantern")))
+            assertEquals("Night Lantern", SeriesShelf.posterTitle(film))
+            VideoCorrections.set(mapOf(film.id to VideoCorrection(wrongMatch = true)))
+            assertFalse(SeriesShelf.isFilm(film))
+            online.store.update { it.copy(enabled = false) }
+            VideoCorrections.set(emptyMap())
+            assertFalse(SeriesShelf.isFilm(film))
+        } finally {
+            VideoCorrections.set(emptyMap())
+            OnlineMetadata.current = before
+            dir.deleteRecursively()
+        }
     }
 }

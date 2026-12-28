@@ -792,8 +792,9 @@ private fun RowPage(
             val moreEntries = remember(row, corrections) {
                 if (row is HomeRow.Chat) SeriesShelf.arrange(row.more, corrections) else emptyList()
             }
+            val ownChanges = com.tmplayer.ui.online.rememberOwnChanges()
             // Each kind of card in its own grid, a row of cells at a time, so the grid stays lazy.
-            val sections: List<CardSection> = remember(row, art, sizes, fedEntries, moreEntries) {
+            val sections: List<CardSection> = remember(row, art, sizes, fedEntries, moreEntries, ownChanges) {
                 when (row) {
                     is HomeRow.Continue -> listOf(
                         sizes.wide cards (row.records + row.more).map { record ->
@@ -1247,7 +1248,7 @@ private fun ShelfStrips(
     ordered: Boolean = false,
     onOpenSeries: (Series) -> Unit,
 ) {
-    val (posters, videos) = remember(entries) { entries.partition(SeriesShelf::isPoster) }
+    val (posters, videos) = remember(entries, com.tmplayer.ui.online.rememberOwnChanges()) { entries.partition(SeriesShelf::isPoster) }
     val order = remember(entries, ordered) { orderOf(entries, ordered) }
     if (posters.isNotEmpty()) Strip(side) { shelf(state, posters, sizes.poster, poster = true, chatTitle, order, onOpenSeries) }
     if (videos.isNotEmpty()) Strip(side) { shelf(state, videos, sizes.card, poster = false, chatTitle, order, onOpenSeries) }

@@ -52,7 +52,7 @@ internal fun VideoDetailRow(
     selected: Boolean? = null,
 ) {
     val renamed = com.tmplayer.ui.components.rememberCorrection(item.id)?.title
-    val title = remember(item, renamed) { if (SeriesShelf.isFilm(item)) SeriesShelf.posterTitle(item) else SeriesShelf.tileTitle(item) }
+    val title = remember(item, renamed, com.tmplayer.ui.online.rememberOwnChanges()) { if (SeriesShelf.isFilm(item)) SeriesShelf.posterTitle(item) else SeriesShelf.tileTitle(item) }
     val facts = com.tmplayer.ui.browse.rememberDetailRowFacts(item, title, watched, finished)
     DetailRowFrame(
         facts = facts,

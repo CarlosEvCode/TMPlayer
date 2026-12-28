@@ -1,6 +1,10 @@
 package com.tmplayer.data
 
+import com.tmplayer.online.MetaInfo
+import com.tmplayer.online.MetaKind
 import com.tmplayer.online.MetaMatch
+import com.tmplayer.online.MetaQuery
+import com.tmplayer.online.OnlineMetadata
 import com.tmplayer.platform.putIfMissing
 import com.tmplayer.platform.sortedByKey
 import com.tmplayer.i18n.L
@@ -648,9 +652,11 @@ object SeriesShelf {
      */
     fun tileTitle(item: MediaItem): String {
         val renamed = VideoCorrections.current[item.id]?.title
+        val own = if (renamed == null) ownFilm(item)?.title else null
         val hash = if (item.caption.isBlank()) MediaText.hashEpisode(item.fileName) else null
         val title = when {
             renamed != null -> renamed
+            own != null -> own
             item.versions.size > 1 || item.parts.size > 1 || item.isJoined -> filmTitle(item)
             // "52 356d77.mp4" with no caption: the hash is no title, the number is the episode.
             hash != null -> L.messages.seriesEpisode(hash)
@@ -672,13 +678,18 @@ object SeriesShelf {
 
     /**
      * Whether [item] is a film, which a grid draws as a 2:3 poster card: several copies or pieces of
-     * one film, or a release name (or the viewer's own title) that states a year and no episode.
+     * one film, or a release name (or the viewer's own title) that states a year and no episode, or
+     * a video the viewer's own details call a film ([ownFilm]), whatever its name lacks.
      * Everything else, a clip, a lecture, a screen recording, a trailer or a file named by its
      * caption, is a video and stays a wide card that shows what the file is.
      */
     fun isFilm(item: MediaItem): Boolean {
         if (item.extra != null) return false
         if (item.versions.size > 1 || item.parts.size > 1) return true
+        return namedAsFilm(item) || ownFilm(item) != null
+    }
+
+    private fun namedAsFilm(item: MediaItem): Boolean {
         val renamed = VideoCorrections.current[item.id]?.title
         if (renamed == null && (item.fileName.isBlank() || item.genericFileName)) return false
         // The item's own reading where the name is its file's: Home sorts and folds by this, and
@@ -686,6 +697,23 @@ object SeriesShelf {
         val name = if (renamed != null) MediaName.parse(renamed) else item.parsedName
         return !name.isSeries && name.extra == null && name.year != null && name.title.isNotBlank()
     }
+
+    /**
+     * The film the viewer's own NFO file says [item] is ([com.tmplayer.online.OwnDetails]), or null:
+     * they wrote it, so it is no guess, unlike a provider's match. From memory only. Null with
+     * lookups off, and for a video they called a wrong match or picked another title for.
+     */
+    fun ownFilm(item: MediaItem): MetaInfo? {
+        if (item.extra != null || !OnlineMetadata.enabled) return null
+        val own = OnlineMetadata.current?.own ?: return null
+        val correction = VideoCorrections.current[item.id]
+        if (correction?.wrongMatch == true || correction?.pick != null) return null
+        val query = (correction?.title?.let { MetaQuery.of(it) } ?: item.metaQuery)?.takeIf { it.kind == MetaKind.Film }
+        return query?.let { own.find(it) }
+    }
+
+    /** The year a film's poster says under its name. */
+    fun posterYear(item: MediaItem): Int? = item.titleYear ?: item.parsedName.year ?: ownFilm(item)?.year
 
     /** Whether [entry] is drawn as a poster: a show, or a film ([isFilm]). */
     fun isPoster(entry: ShelfEntry): Boolean = when (entry) {
@@ -705,10 +733,12 @@ object SeriesShelf {
 
     /**
      * A film poster's name, without the year ("Gladiator II"), which its line of facts carries
-     * instead; [tileTitle] where the name reads as nothing.
+     * instead; [tileTitle] where the name reads as nothing. The viewer's own details name it first.
      */
-    fun posterTitle(item: MediaItem): String =
-        episodeOf(item).title.ifBlank { tileTitle(item) }
+    fun posterTitle(item: MediaItem): String {
+        val own = if (VideoCorrections.current[item.id]?.title == null) ownFilm(item)?.title else null
+        return own ?: episodeOf(item).title.ifBlank { tileTitle(item) }
+    }
 
     /**
      * What makes two files the same film: the title read off the name, and the year. A file names
