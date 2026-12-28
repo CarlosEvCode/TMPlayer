@@ -98,6 +98,40 @@ class NfoBundleTest {
     }
 
     @Test
+    fun aFilmIsFoundByItsFoldersOrItsZipsNameToo() {
+        val nfo = "<movie><title>El tren de noche</title><originaltitle>Le train</originaltitle><year>1999</year><runtime>95</runtime></movie>"
+        fun held(zipName: String, vararg files: Pair<String, Any>) = OwnShelf(NfoBundle.read(zip(*files), 42, zipName) { _, _ -> }.orEmpty())
+        val folder = held("Films.nfo.zip", "Night Train (1999)/movie.nfo" to nfo, "Night Train (1999)/poster.jpg" to picture, "Other/movie.nfo" to "<movie><title>Other</title></movie>")
+        for (name in listOf("Night.Train.1999.1080p.mkv", "El tren de noche (1999).mkv", "Le.train.mkv")) {
+            assertEquals(name, "El tren de noche", folder.find(ask(name))?.title)
+        }
+        assertNotNull(folder.find(ask("Night Train (1999).mkv"))?.posterUrl)
+        assertNull(folder.find(ask("Films.mkv")))
+        val alone = held("Night Train (1999).nfo.zip", "movie.nfo" to nfo, "poster.jpg" to picture)
+        assertNotNull(alone.find(ask("Night.Train.1999.1080p.mkv"))?.posterUrl)
+        val shelfOfMany = held("x.nfo.zip", "Films/A (2001).nfo" to "<movie><title>A one</title></movie>", "Films/B (2002).nfo" to "<movie><title>B two</title></movie>")
+        assertNull(shelfOfMany.find(ask("Films.mkv")))
+        assertNotNull(shelfOfMany.find(ask("B two.mkv")))
+    }
+
+    @Test
+    fun theSameMessageNumberInTwoChatsIsTwoBundles() {
+        val ids = (1L..200L).flatMap { chat -> (1L..50L).map { NfoLibrary.idOf(-1_000_000_000_000 - chat, it shl 20, saved = false) } }
+        assertEquals(ids.size, ids.toSet().size)
+        assertTrue(ids.all { it >= 1L shl 62 && OwnAddress.read(OwnAddress.of(it, 3)) == it to 3 })
+        assertEquals(5L shl 20, NfoLibrary.idOf(77, 5L shl 20, saved = true))
+        val root = Files.createTempDirectory("tm-nfo").toFile()
+        assertTrue(NfoLibrary.readMarks(root).isEmpty())
+        NfoLibrary.mark(root, -100, 7)
+        NfoLibrary.mark(root, 5, 9)
+        NfoLibrary.mark(root, -100, 8)
+        assertEquals(mapOf(-100L to 8L, 5L to 9L), NfoLibrary.readMarks(root))
+        File(root, "read.txt").writeText("x\n1\n 2\n3 4 5\n6 7")
+        assertEquals(mapOf(6L to 7L), NfoLibrary.readMarks(root))
+        root.deleteRecursively()
+    }
+
+    @Test
     fun twoEpisodesInOneFileAndNoShowFile() {
         val two = "<episodedetails><title>A</title><season>1</season><episode>1</episode></episodedetails><episodedetails><title>B</title><season>1</season><episode>2</episode></episodedetails>"
         assertEquals("B", shelf(zip("Harbour Notes S01E01E02.nfo" to two)).find(ask("Harbour Notes S01E02.mkv"))?.episode?.name)
@@ -117,18 +151,18 @@ class NfoBundleTest {
     @Test
     fun damageCostsOnlyWhatIsDamaged() {
         val none = { _: Int, _: ByteArray -> }
-        assertNull(NfoBundle.read(ByteArray(0), 1, none))
-        assertNull(NfoBundle.read("not a zip".toByteArray(), 1, none))
-        assertNull(NfoBundle.read(zip("a.txt" to "x", "poster.jpg" to picture), 1, none))
+        assertNull(NfoBundle.read(ByteArray(0), 1, keep = none))
+        assertNull(NfoBundle.read("not a zip".toByteArray(), 1, keep = none))
+        assertNull(NfoBundle.read(zip("a.txt" to "x", "poster.jpg" to picture), 1, keep = none))
         val bomb = """<!DOCTYPE t [<!ENTITY a "b">]><tvshow><title>&a;</title></tvshow>"""
-        assertNull(NfoBundle.read(zip("tvshow.nfo" to bomb), 1, none))
+        assertNull(NfoBundle.read(zip("tvshow.nfo" to bomb), 1, keep = none))
         val kept = shelf(zip("Harbour Notes S01E01.nfo" to "<episodedetails><title>", "Harbour Notes S01E02.nfo" to episode(1, 2, "Dos"), "Harbour Notes S01E02.jpg" to "<html>"))
         assertNull(kept.find(ask("Harbour Notes S01E02.mkv"))?.episode?.stillUrl)
         val random = Random(7)
         repeat(300) {
             val broken = show.copyOf(random.nextInt(1, show.size + 1))
             repeat(4) { broken[random.nextInt(broken.size)] = random.nextInt().toByte() }
-            NfoBundle.read(broken, 1, none)
+            NfoBundle.read(broken, 1, keep = none)
         }
     }
 

@@ -36,8 +36,9 @@ object NfoBundle {
     /**
      * The titles in [bytes], which came in message [bundle]. Each picture is handed to [keep] under
      * its number, for [OwnAddress]. Null when it is no zip, is past a limit or describes nothing.
+     * [zipName] is one more name for what is inside, when that is a single title.
      */
-    fun read(bytes: ByteArray, bundle: Long, keep: (Int, ByteArray) -> Unit): List<OwnTitle>? {
+    fun read(bytes: ByteArray, bundle: Long, zipName: String = "", keep: (Int, ByteArray) -> Unit): List<OwnTitle>? {
         val nfos = ArrayList<Nfo>()
         val pictures = HashMap<String, Int>()
         try {
@@ -85,10 +86,10 @@ object NfoBundle {
             // A name that is not UTF-8, on the older platforms.
             return null
         }
-        return titles(nfos, pictures, bundle).ifEmpty { null }
+        return titles(nfos, pictures, bundle, zipName).ifEmpty { null }
     }
 
-    private fun titles(nfos: List<Nfo>, pictures: Map<String, Int>, bundle: Long): List<OwnTitle> {
+    private fun titles(nfos: List<Nfo>, pictures: Map<String, Int>, bundle: Long, zipName: String): List<OwnTitle> {
         fun picture(folder: String, vararg names: String): String? {
             for (name in names) for (extension in PICTURES) {
                 val path = (if (folder.isEmpty()) "" else "$folder/") + "$name.$extension"
@@ -106,6 +107,13 @@ object NfoBundle {
         }
         val groups = shows.map { it to byShow[it].orEmpty() } +
             byShow[null].orEmpty().groupBy { MetaMatch.squash(it.root.words("showtitle") ?: parsed(it).title) }.values.map { null to it }
+        val films = nfos.filter { it.root.name == "movie" }
+        // The names around an NFO, for one called just "movie" or "tvshow": its folder's, and the zip's.
+        val single = groups.size + films.size == 1
+        fun around(folder: String): List<String> = listOfNotNull(
+            folder.substringAfterLast('/').ifEmpty { null },
+            if (single && isBundle(zipName)) zipName.dropLast(SUFFIX.length).ifEmpty { null } else null,
+        ).map { MediaName.parse("$it.mkv").title }
         for ((show, files) in groups) {
             val read = files.mapNotNull { file ->
                 val name = parsed(file)
@@ -124,7 +132,7 @@ object NfoBundle {
             val title = show?.root?.words("title") ?: files.firstNotNullOfOrNull { it.root.words("showtitle") }
                 ?: files.firstOrNull()?.let { parsed(it).title } ?: continue
             val folder = show?.folder ?: files.first().folder
-            val names = listOfNotNull(title, show?.root?.words("originaltitle")) + files.map { parsed(it).title }
+            val names = listOfNotNull(title, show?.root?.words("originaltitle")) + files.map { parsed(it).title } + around(folder)
             val counts = read.filter { it.season > 0 }.groupingBy { it.season }.eachCount()
             out += title(
                 bundle, out.size, MetaKind.Show, title, names, show?.root,
@@ -134,15 +142,17 @@ object NfoBundle {
                 seasons = counts.entries.sortedBy { it.key }.map { MetaSeason(it.key, it.value, out = true) },
             ) ?: continue
         }
-        for (film in nfos.filter { it.root.name == "movie" }) {
+        for (film in films) {
             val name = parsed(film)
             // "movie.nfo" is named for what it is, not for the film.
             val fileTitle = name.title.takeUnless { film.base.equals("movie", ignoreCase = true) }
-            val title = film.root.words("title") ?: fileTitle ?: continue
+            // Many films in one folder: its name is a shelf's, not a film's.
+            val around = if (films.count { it.folder == film.folder } == 1) around(film.folder) else emptyList()
+            val title = film.root.words("title") ?: fileTitle ?: around.firstOrNull() ?: continue
             // A folder's plain "poster" is this film's only where the folder holds no other film.
             val alone = nfos.count { it.folder == film.folder && it.root.name != "episodedetails" } == 1
             out += title(
-                bundle, out.size, MetaKind.Film, title, listOfNotNull(title, film.root.words("originaltitle"), fileTitle), film.root,
+                bundle, out.size, MetaKind.Film, title, listOfNotNull(title, film.root.words("originaltitle"), fileTitle) + around, film.root,
                 poster = picture(film.folder, film.base + "-poster", film.base) ?: if (alone) picture(film.folder, "poster", "folder") else null,
                 wide = picture(film.folder, film.base + "-fanart") ?: if (alone) picture(film.folder, "fanart", "backdrop", "landscape") else null,
             ) ?: continue
