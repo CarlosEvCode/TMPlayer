@@ -292,6 +292,8 @@ class TdChatSubtitleCalls(private val td: TdlClient) : ChatSubtitleCalls {
                             albumId = message.mediaAlbumId,
                             replyToMessageId = replyOf(message, chatId),
                             canBeSaved = message.canBeSaved && !chatProtected,
+                            byViewerOrChat = message.isOutgoing || message.isChannelPost ||
+                                (message.senderId as? dev.g000sha256.tdl.dto.MessageSenderChat)?.chatId == chatId,
                         )
                     },
                 )

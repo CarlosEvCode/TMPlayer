@@ -53,6 +53,8 @@ object ChatSubtitles {
         val replyToMessageId: Long = 0,
         /** False when the chat or the message withholds saving: the file is used in the app and never handed on. */
         val canBeSaved: Boolean = true,
+        /** Sent by the viewer, or in the name of the chat itself (a channel's post, an anonymous admin's). */
+        val byViewerOrChat: Boolean = false,
     )
 
     /** The video the files are for. */

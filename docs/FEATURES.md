@@ -119,10 +119,11 @@ the remote is standing on, the way a browser shows the link under the cursor.
 
 **Your own details, from NFO files.** A Kodi folder's `tvshow.nfo`, episode or `movie` NFOs and their
 pictures (`poster.jpg`, `fanart.jpg`, one named like each episode), zipped as `Something.nfo.zip` and
-sent as a file to your own Saved Messages, stand in for the online details of that title in every chat.
-Titles match by the show's name or by the NFO files' own names, and a title found there asks no
-provider. The zip may be 32 MB at most. Posters and details have to be on in Settings. Delete the
-message and the online details come back. A zip in any other chat is ignored. Not on the web player.
+sent as a file to your own Saved Messages, or to a channel or group you created, stand in for the online details of that title in every chat.
+Titles match by the title in the NFO, by the NFO files' own names, by their folder's name, or by the
+zip's when it holds one title. A title found there asks no provider. The zip may be 32 MB at most. Posters and details have to be on in Settings. Delete the
+message and the online details come back. In a group only a
+zip you or the group itself sent counts, and one in anybody else's chat is ignored. Not on the web player.
 
 ```sh
 cd "Show folder" && zip -r "../Show.nfo.zip" . -i '*.nfo' '*.jpg' '*.png'
