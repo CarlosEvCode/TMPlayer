@@ -284,6 +284,7 @@ fun main(args: Array<String>) {
             ).run()
         }
         DesktopUpdates.configure()
+        com.tmplayer.data.Updates.enabled = BuildInfo.UPDATE_CHECK
         // Before anything can rewrite desktop.properties, which would drop the old update keys.
         Background.scope.launch { val _ = runCatchingCancellable { DesktopUpdates.migrate(DesktopServices.prefs, settings) } }
         // Compose would end the process itself once the last window closes, with System.exit, which on

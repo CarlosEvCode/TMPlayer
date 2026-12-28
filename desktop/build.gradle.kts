@@ -66,6 +66,10 @@ val localProps = Properties().apply {
 // Set below, where the pins are read; the build info task reads it lazily.
 var linuxNativesId = ""
 
+// This fork's own build passes -PtmUpdateCheck=false: the check would offer the official release and
+// lose what the fork adds.
+val updateCheck: Boolean = (findProperty("tmUpdateCheck") as String?)?.trim()?.toBooleanStrictOrNull() ?: true
+
 // The support surfaces (the first-run card, the Settings and About rows, the sponsor sheet and cards,
 // the reminder notification): the same -PtmSupport property as :app. There is no Play build here, so
 // the default is on; `./gradlew :desktop:run -PtmSupport=off` hides them all.
@@ -107,6 +111,7 @@ val generateBuildInfo = tasks.register("generateBuildInfo") {
     val logUploadUrl = (localProps.getProperty("LOG_UPLOAD_URL") ?: System.getenv("LOG_UPLOAD_URL") ?: "").trim()
     inputs.property("logUploadUrl", logUploadUrl)
     inputs.property("supportEnabled", supportEnabled)
+    inputs.property("updateCheck", updateCheck)
     inputs.property("version", desktopVersion)
     inputs.property("installerVersion", installerVersion)
     inputs.property("nativesId", providers.provider { linuxNativesId })
@@ -130,6 +135,7 @@ val generateBuildInfo = tasks.register("generateBuildInfo") {
             |    const val LOG_UPLOAD_URL = "$logUploadUrl"
             |    const val NATIVES_ID = "$linuxNativesId"
             |    const val SUPPORT_ENABLED = $supportEnabled
+            |    const val UPDATE_CHECK = $updateCheck
             |}
             |""".trimMargin(),
         )
