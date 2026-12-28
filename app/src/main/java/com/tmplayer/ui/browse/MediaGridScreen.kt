@@ -2954,7 +2954,7 @@ internal fun MediaCard(
 ) {
     // This video's correction alone, from the screen's one collector ([LocalTileShared]).
     val renamed = com.tmplayer.ui.components.rememberCorrection(item.id)?.title
-    val named = if (poster) remember(item, renamed) { SeriesShelf.posterTitle(item) } else tileTitle(item)
+    val named = if (poster) remember(item, renamed, com.tmplayer.ui.online.rememberOwnChanges()) { SeriesShelf.posterTitle(item) } else tileTitle(item)
     VideoTile(
         title = title ?: named,
         // An 18+ video: the first press reveals it, focus stays on the card, the next opens it (LG7).
@@ -3533,7 +3533,7 @@ internal fun MediaArt(
 
         if (landscape) {
             val covered = com.tmplayer.ui.components.SensitiveGate.hidden(item)
-            com.tmplayer.ui.components.LandscapeMark(remember(item) { SeriesShelf.posterTitle(item) }, meta.value.takeUnless { covered }, Modifier.fillMaxSize())
+            com.tmplayer.ui.components.LandscapeMark(remember(item, com.tmplayer.ui.online.rememberOwnChanges()) { SeriesShelf.posterTitle(item) }, meta.value.takeUnless { covered }, Modifier.fillMaxSize())
         }
 
         // What the download queue is doing with this video, if anything. Read through
@@ -3645,7 +3645,7 @@ internal fun MediaArt(
 private fun tileTitle(item: MediaItem): String {
     // A rename redraws the tile it names, and only that tile.
     val renamed = com.tmplayer.ui.components.rememberCorrection(item.id)?.title
-    return remember(item, renamed) { SeriesShelf.tileTitle(item) }
+    return remember(item, renamed, com.tmplayer.ui.online.rememberOwnChanges()) { SeriesShelf.tileTitle(item) }
 }
 
 /**
@@ -3712,9 +3712,10 @@ private fun MetaLine(
     // A landscape card is wide at any cover size, and its caption is all it has under it: a year
     // alone there read as the card's name.
     val tiny = tinyCovers() && !(poster && com.tmplayer.ui.components.LocalLandscapeCards.current)
-    val facts = remember(item, watched, finished, poster, s, tiny) {
+    val ownChanges = com.tmplayer.ui.online.rememberOwnChanges()
+    val facts = remember(item, watched, finished, poster, s, tiny, ownChanges) {
         val copies = com.tmplayer.data.VideoCopies.versionCount(item)
-        val year = if (poster) item.titleYear ?: item.parsedName.year else null
+        val year = if (poster) SeriesShelf.posterYear(item) else null
         val duration = s.formatter.duration(item.durationSec.toLong())
         // A tile standing for several copies says how many rather than one copy's size.
         val size = if (copies > 1) s.detailVersions(copies) else com.tmplayer.data.SplitPieces.sizeFact(item, s.formatter.size(item.sizeBytes))
@@ -3748,7 +3749,7 @@ private fun MetaLine(
                 com.tmplayer.data.QualityRead.of(item),
                 s.formatter.size(item.sizeBytes),
                 s.formatter.duration(item.durationSec.toLong()),
-                (item.titleYear ?: item.parsedName.year)?.toString(),
+                SeriesShelf.posterYear(item)?.toString(),
             ),
         )
     }

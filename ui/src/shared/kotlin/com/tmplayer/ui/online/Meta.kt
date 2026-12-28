@@ -80,6 +80,13 @@ import kotlin.math.pow
 val LocalOnlineArt = compositionLocalOf { false }
 
 /**
+ * Moves on when the viewer's own details arrive or go: a key for what [com.tmplayer.data.SeriesShelf]
+ * reads from them (which cards are posters, a film's name and year).
+ */
+@Composable
+fun rememberOwnChanges(): Int = OnlineMetadata.current?.own?.changes?.collectAsState()?.value ?: 0
+
+/**
  * What the providers say about the video named [fileName], or null. [showOnly] asks for the show
  * alone, which is what a tile needs, and shares one lookup between all of a show's episodes.
  */
@@ -196,7 +203,7 @@ private fun rememberLookup(
     } ?: return MetaState(null, true)
     // Any answer in memory, "nothing matched" included, is a settled one.
     // The viewer's own details arrived or went: this title may be one of them.
-    val ownChanges = online.own?.changes?.collectAsState()?.value
+    val ownChanges = rememberOwnChanges()
     val peeked = remember(query, language.tag, settings, ownChanges) { online.peek(query) }
     val known = (peeked as? MetaResult.Found)?.info
     val found by produceState(MetaState(known, peeked != null), query, language.tag, settings.ownKey, ownChanges) {

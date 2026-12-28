@@ -389,6 +389,7 @@ fun MediaGridPage(state: ShellState, chat: ChatSummary) {
             // The viewer's corrections redraw the grid at once; the chat's own sort applies
             // except while searching, when the listing keeps the search's ranking.
             val corrections by com.tmplayer.data.VideoCorrections.state.collectAsState()
+            val ownChanges = com.tmplayer.ui.online.rememberOwnChanges()
             val progress by state.settings.watchProgress.collectAsState(initial = emptyMap())
             val watchedList by state.watched.watched.collectAsState(initial = emptyMap())
             val shownSort = if (grouping) sort else com.tmplayer.data.VideoSort.DEFAULT
@@ -417,7 +418,7 @@ fun MediaGridPage(state: ShellState, chat: ChatSummary) {
             }
             val shelf = rememberLateShelf<DesktopShelf>(
                 page = calm,
-                inputs = listOf(content.items, grouping, corrections, shownSort, startedKeys, watchedKeys, playedTimes),
+                inputs = listOf(content.items, grouping, corrections, ownChanges, shownSort, startedKeys, watchedKeys, playedTimes),
                 items = content.items,
                 cards = { postersFirst(it.entries) },
                 keyOf = ::cardKey,
@@ -472,7 +473,7 @@ fun MediaGridPage(state: ShellState, chat: ChatSummary) {
             LaunchedEffect(content.items) { com.tmplayer.data.NameReport.remember(chat.id, content.items) }
             // Films and shows first as one block of 2:3 posters, then every other video, each in
             // the chat's own order, so tall and short cards meet in one row at most.
-            val posters = remember(arranged) {
+            val posters = remember(arranged, ownChanges) {
                 arranged.filter(SeriesShelf::isPoster).mapTo(HashSet()) { it.key }
             }
             val cells = remember(arranged, posters) {
@@ -1199,7 +1200,7 @@ internal fun MediaTile(
                 }
                 if (landscape) {
                     val covered = com.tmplayer.ui.components.SensitiveGate.hidden(item)
-                    com.tmplayer.ui.components.LandscapeMark(remember(item) { SeriesShelf.posterTitle(item) }, meta.takeUnless { covered }, Modifier.fillMaxSize())
+                    com.tmplayer.ui.components.LandscapeMark(remember(item, com.tmplayer.ui.online.rememberOwnChanges()) { SeriesShelf.posterTitle(item) }, meta.takeUnless { covered }, Modifier.fillMaxSize())
                 }
                 // The title's one score at the bottom end, only when it is already on the device;
                 // clear of the progress line on the art's foot.
@@ -1208,7 +1209,7 @@ internal fun MediaTile(
         },
         subtitle = buildString {
             // A poster leads with the film's year and leaves the quality to the chip on its art.
-            if (poster) (item.titleYear ?: item.parsedName.year)?.let { append(it).append("  ·  ") }
+            if (poster) SeriesShelf.posterYear(item)?.let { append(it).append("  ·  ") }
             if (!poster && item.durationSec > 0) append(MediaMapper.formatDuration(item.durationSec)).append("  ·  ")
             val copies = com.tmplayer.data.VideoCopies.versionCount(item)
             append(if (copies > 1) s.detailVersions(copies) else com.tmplayer.data.SplitPieces.sizeFact(item, MediaMapper.formatSize(item.sizeBytes)))
@@ -1352,7 +1353,8 @@ internal fun Poster(
     // What a screen reader adds to the card (WP-50): the title and its line are the merged text of
     // the card, and this is the state after them: how far it was watched and what is true of it
     // (selected, downloading, kept, watched). The name stays as text, so the card is found by it.
-    val spokenTitle = remember(item, poster, titleText) { titleText ?: if (poster) SeriesShelf.posterTitle(item) else SeriesShelf.tileTitle(item) }
+    val ownChanges = com.tmplayer.ui.online.rememberOwnChanges()
+    val spokenTitle = remember(item, poster, titleText, ownChanges) { titleText ?: if (poster) SeriesShelf.posterTitle(item) else SeriesShelf.tileTitle(item) }
     val spokenStage = when {
         selected -> s.browseBadgeSelected
         record != null -> s.downloadsDownloaded

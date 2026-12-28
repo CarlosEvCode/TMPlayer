@@ -121,7 +121,8 @@ the remote is standing on, the way a browser shows the link under the cursor.
 pictures (`poster.jpg`, `fanart.jpg`, one named like each episode), zipped as `Something.nfo.zip` and
 sent as a file to your own Saved Messages, or to a channel or group you created, stand in for the online details of that title in every chat.
 Titles match by the title in the NFO, by the NFO files' own names, by their folder's name, or by the
-zip's when it holds one title. A title found there asks no provider. The zip may be 32 MB at most. Posters and details have to be on in Settings. Delete the
+zip's when it holds one title. A title found there asks no provider,
+and a video its NFO calls a film is a poster under the NFO's title and year, even with no year in the file's name. The zip may be 32 MB at most. Posters and details have to be on in Settings. Delete the
 message and the online details come back. In a group only a
 zip you or the group itself sent counts, and one in anybody else's chat is ignored. Not on the web player.
 
